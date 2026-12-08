@@ -23,13 +23,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/bufbuild/buf/private/bufpkg/bufimage"
-	imagev1 "github.com/bufbuild/buf/private/gen/proto/go/buf/alpha/image/v1"
-	"github.com/bufbuild/buf/private/pkg/protoencoding"
 	"github.com/bufbuild/protoplugin"
 	_ "github.com/straw-hat-team/bufbuild-plugins/internal/gen/proto/buf/protoschema/test/v1"
+	"github.com/straw-hat-team/bufbuild-plugins/internal/protoschema/plugintest"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/pluginpb"
 )
 
@@ -39,17 +37,7 @@ func TestJSONSchemaHandler(t *testing.T) {
 	goldenPath := filepath.FromSlash("../../../testdata/jsonschema")
 	inputImage := filepath.FromSlash("../../../testdata/codegenrequest/input.json")
 
-	by, err := os.ReadFile(inputImage)
-	require.NoError(t, err)
-	protoImage := new(imagev1.Image)
-	err = protojson.Unmarshal(by, protoImage)
-	require.NoError(t, err)
-	image, err := bufimage.NewImageForProto(protoImage)
-	require.NoError(t, err)
-	codeGeneratorRequest, err := bufimage.ImageToCodeGeneratorRequest(image, "", nil, false, false)
-	require.NoError(t, err)
-
-	request, err := protoencoding.NewWireMarshaler().Marshal(codeGeneratorRequest)
+	request, err := proto.Marshal(plugintest.LoadCodeGeneratorRequest(t, inputImage))
 	require.NoError(t, err)
 	stdin := bytes.NewReader(request)
 	stdout := bytes.NewBuffer(nil)
@@ -67,7 +55,7 @@ func TestJSONSchemaHandler(t *testing.T) {
 	require.Empty(t, stderr.String())
 
 	response := new(pluginpb.CodeGeneratorResponse)
-	err = protoencoding.NewWireUnmarshaler(nil).Unmarshal(stdout.Bytes(), response)
+	err = proto.Unmarshal(stdout.Bytes(), response)
 	require.NoError(t, err)
 
 	wantFiles := make([]string, 0, len(response.File))
